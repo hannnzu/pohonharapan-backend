@@ -3,6 +3,35 @@
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/user', function (Request $request) {
-    return $request->user();
-})->middleware('auth:sanctum');
+use App\Http\Controllers\Api\HomeController as ApiHomeController;
+use App\Http\Controllers\Api\ProjectController as ApiProjectController;
+use App\Http\Controllers\Api\DonationController as ApiDonationController;
+use App\Http\Controllers\Api\AuthController as ApiAuthController;
+
+Route::get('/home-stats', [ApiHomeController::class, 'index']);
+
+Route::get('/projects', [ApiProjectController::class, 'index']);
+Route::get('/projects/random', [ApiProjectController::class, 'randomProjectRedirect']);
+Route::get('/projects/{slug}', [ApiProjectController::class, 'show']);
+
+Route::post('/donations', [ApiDonationController::class, 'store']);
+Route::post('/donations/{donation}/upload-proof', [ApiDonationController::class, 'uploadProof']);
+
+Route::post('/register', [ApiAuthController::class, 'register']);
+Route::post('/login', [ApiAuthController::class, 'login']);
+
+use App\Http\Controllers\Api\AdminController as ApiAdminController;
+
+Route::middleware('auth:sanctum')->group(function () {
+
+    Route::prefix('admin')->group(function () {
+        Route::apiResource('projects', ApiAdminController::class)->except(['create', 'edit']);
+        Route::get('donations', [ApiAdminController::class, 'indexDonations']);
+        Route::get('donations/{id}', [ApiAdminController::class, 'showDonation']);
+        Route::put('donations/{id}/status', [ApiAdminController::class, 'updateDonationStatus']);
+        Route::get('dashboard-stats', [ApiAdminController::class, 'dashboardStats']);
+    });
+    Route::post('/logout', [ApiAuthController::class, 'logout']);
+    Route::get('/user', [ApiAuthController::class, 'user']);
+    Route::put('/user', [ApiAuthController::class, 'updateProfile']);
+});
