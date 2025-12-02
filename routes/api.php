@@ -22,7 +22,10 @@ Route::post('/login', [ApiAuthController::class, 'login']);
 
 use App\Http\Controllers\Api\AdminController as ApiAdminController;
 
-Route::middleware('auth:sanctum')->group(function () {
+Route::middleware('auth:api')->group(function () {
+    Route::post('/logout', [ApiAuthController::class, 'logout']);
+    Route::get('/user', [ApiAuthController::class, 'user']);
+    // Route::put('/user', [ApiAuthController::class, 'updateProfile']);
 
     Route::prefix('admin')->group(function () {
         Route::apiResource('projects', ApiAdminController::class)->except(['create', 'edit']);
@@ -31,7 +34,4 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::put('donations/{id}/status', [ApiAdminController::class, 'updateDonationStatus']);
         Route::get('dashboard-stats', [ApiAdminController::class, 'dashboardStats']);
     });
-    Route::post('/logout', [ApiAuthController::class, 'logout']);
-    Route::get('/user', [ApiAuthController::class, 'user']);
-    Route::put('/user', [ApiAuthController::class, 'updateProfile']);
 });

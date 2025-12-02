@@ -4,10 +4,9 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Validation\ValidationException;
 use App\Models\User;
+use Tymon\JWTAuth\Facades\JWTAuth;
 
 class AuthController extends Controller
 {
@@ -25,7 +24,7 @@ class AuthController extends Controller
             'password' => Hash::make($request->password),
         ]);
 
-        $token = $user->createToken('auth_token')->plainTextToken;
+        $token = JWTAuth::fromUser($user);
 
         return response()->json([
             'message' => 'User registered successfully',
@@ -41,64 +40,63 @@ class AuthController extends Controller
             'password' => 'required|string',
         ]);
 
-        if (!Auth::attempt($request->only('email', 'password'))) {
-            throw ValidationException::withMessages([
-                'email' => ['The provided credentials are incorrect.'],
-            ]);
+        $credentials = $request->only('email', 'password');
+
+        if (! $token = JWTAuth::attempt($credentials)) {
+            return response()->json(['error' => 'Unauthorized'], 401);
         }
 
-        $user = User::where('email', $request->email)->firstOrFail();
-
-        $token = $user->createToken('auth_token')->plainTextToken;
-
-        return response()->json([
-            'message' => 'Login successful',
-            'access_token' => $token,
-            'token_type' => 'Bearer',
-        ]);
+        return $this->respondWithToken($token);
     }
 
-    public function logout(Request $request)
+    public function logout()
     {
-        $request->user()->currentAccessToken()->delete();
+        auth()->logout();
 
-        return response()->json([
-            'message' => 'Successfully logged out',
-        ]);
+        return response()->json(['message' => 'Successfully logged out']);
     }
 
     public function user(Request $request)
     {
-        return response()->json($request->user());
+        return response()->json(auth()->user());
     }
 
-    public function updateProfile(Request $request)
+    protected function respondWithToken($token)
     {
-        $user = $request->user();
-
-        $request->validate([
-            'name' => 'sometimes|required|string|max:255',
-            'email' => 'sometimes|required|string|email|max:255|unique:users,email,' . $user->id,
-            'password' => 'sometimes|required|string|min:8|confirmed',
-        ]);
-
-        if ($request->has('name')) {
-            $user->name = $request->name;
-        }
-
-        if ($request->has('email')) {
-            $user->email = $request->email;
-        }
-
-        if ($request->has('password')) {
-            $user->password = Hash::make($request->password);
-        }
-
-        $user->save();
-
         return response()->json([
-            'message' => 'Profile updated successfully',
-            'user' => $user,
+            'access_token' => $token,
+            'token_type' => 'bearer',
+            'expires_in' => JWTAuth::factory()->getTTL() * 60
         ]);
     }
+
+    // public function updateProfile(Request $request)
+    // {
+    //     $user = $request->user();
+
+    //     $request->validate([
+    //         'name' => 'sometimes|required|string|max:255',
+    //         'email' => 'sometimes|required|string|email|max:255|unique:users,email,' . $user->id,
+    //         'password' => 'sometimes|required|string|min:8|confirmed',
+    //     ]);
+
+    //     if ($request->has('name')) {
+    //         $user->name = $request->name;
+    //     }
+
+    //     if ($request->has('email')) {
+    //         $user->email = $request->email;
+    //     }
+
+    //     if ($request->has('password')) {
+    //         $user->password = Hash::make($request->password);
+    //     }
+
+    //     $user->save();
+
+    //     return response()->json([
+    //         'message' => 'Profile updated successfully',
+    //         'user' => $user,
+    //     ]);
+    // }
 }
