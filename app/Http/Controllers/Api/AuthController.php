@@ -61,6 +61,19 @@ class AuthController extends Controller
         return response()->json(auth()->user());
     }
 
+    public function delete()
+    {
+        $user = auth()->user();
+
+        if (!$user) {
+            return response()->json(['message' => 'User not found or not authenticated'], 404);
+        }
+
+        $user->delete();
+
+        return response()->json(['message' => 'User account deleted successfully']);
+    }
+
     protected function respondWithToken($token)
     {
         return response()->json([

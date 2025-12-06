@@ -25,6 +25,7 @@ use App\Http\Controllers\Api\AdminController as ApiAdminController;
 Route::middleware('auth:api')->group(function () {
     Route::post('/logout', [ApiAuthController::class, 'logout']);
     Route::get('/user', [ApiAuthController::class, 'user']);
+    Route::delete('/user', [ApiAuthController::class, 'delete']);
     // Route::put('/user', [ApiAuthController::class, 'updateProfile']);
 
     Route::prefix('admin')->group(function () {
