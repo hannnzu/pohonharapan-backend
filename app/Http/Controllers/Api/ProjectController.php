@@ -7,6 +7,7 @@ use App\Models\Donation;
 use App\Models\Project;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+
 class ProjectController extends Controller
 {
     public function index(Request $request)
@@ -22,8 +23,8 @@ class ProjectController extends Controller
         if ($search) {
             $baseQuery->where(function ($query) use ($search) {
                 $query->where('title', 'like', '%' . $search . '%')
-                      ->orWhere('location', 'like', '%' . $search . '%')
-                      ->orWhere('short_description', 'like', '%' . $search . '%');
+                    ->orWhere('location', 'like', '%' . $search . '%')
+                    ->orWhere('short_description', 'like', '%' . $search . '%');
             });
         }
 
@@ -64,8 +65,8 @@ class ProjectController extends Controller
     public function randomProjectRedirect()
     {
         $project = Project::whereIn('status', ['active'])
-                          ->inRandomOrder()
-                          ->first();
+            ->inRandomOrder()
+            ->first();
 
 
         if ($project) {

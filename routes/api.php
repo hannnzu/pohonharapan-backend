@@ -29,7 +29,11 @@ Route::middleware('auth:api')->group(function () {
     // Route::put('/user', [ApiAuthController::class, 'updateProfile']);
 
     Route::prefix('admin')->group(function () {
-        Route::apiResource('projects', ApiAdminController::class)->except(['create', 'edit']);
+        Route::apiResource('projects', ApiAdminController::class);
+        Route::post('projects/{id}/updates', [ApiAdminController::class, 'storeProjectUpdate']);
+        Route::put('projects/{project}', [ApiAdminController::class, 'update']);
+        Route::get('projects/{id}/updates', [ApiAdminController::class, 'getProjectUpdates']);
+        Route::get('projects/{id}', [ApiAdminController::class, 'show']);
         Route::get('donations', [ApiAdminController::class, 'indexDonations']);
         Route::get('donations/{id}', [ApiAdminController::class, 'showDonation']);
         Route::put('donations/{id}/status', [ApiAdminController::class, 'updateDonationStatus']);

@@ -3,176 +3,169 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
-use App\Models\Project;
 use App\Models\Donation;
-use Illuminate\Support\Facades\Validator;
+use App\Models\Project;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Storage;
+use Intervention\Image\ImageManagerStatic as Image;
 
 class AdminController extends Controller
 {
-    public function index()
+    // Menampilkan semua project (termasuk pagination untuk admin)
+    public function index(Request $request)
     {
-        $projects = Project::paginate(10);
-        return response()->json($projects);
-    }
+        $query = Project::latest();
 
-    public function store(Request $request)
-    {
-        $validator = Validator::make($request->all(), [
-            'title' => 'required|string|max:255|unique:projects',
-            'short_description' => 'required|string|max:255',
-            'body' => 'required|string',
-            'location' => 'required|string|max:255',
-            'target_trees' => 'required|numeric|min:0',
-            'cost_per_tree' => 'required|numeric|min:0',
-            'partner_name' => 'required|string|max:255',
-            'start_date' => 'required|date',
-            'end_date' => 'required|date|after_or_equal:start_date',
-            'status' => 'required|string|in:active,pending,completed',
-        ]);
-
-        if ($validator->fails()) {
-            return response()->json(['errors' => $validator->errors()], 422);
+        // Logika Pencarian
+        if ($request->has('search')) {
+            $search = $request->search;
+            $query->where(function ($q) use ($search) {
+                $q->where('title', 'like', "%{$search}%")
+                    ->orWhere('location', 'like', "%{$search}%");
+            });
         }
 
-        $project = Project::create([
-            'title' => $request->title,
-            'slug' => Str::slug($request->title),
-            'short_description' => $request->short_description,
-            'body' => $request->body,
-            'location' => $request->location,
-            'target_trees' => $request->target_trees,
-            'cost_per_tree' => $request->cost_per_tree,
-            'partner_name' => $request->partner_name,
-            'collected_amount' => 0,
-            'start_date' => $request->start_date,
-            'end_date' => $request->end_date,
-            'status' => $request->status,
-        ]);
-
-        return response()->json(['message' => 'Project created successfully', 'project' => $project], 201);
+        return response()->json($query->paginate(10));
     }
 
     public function show($id)
     {
         $project = Project::find($id);
-
-        if (!$project) {
-            return response()->json(['message' => 'Project not found'], 404);
-        }
-
+        if (!$project) return response()->json(['message' => 'Not found'], 404);
         return response()->json($project);
-    }
-
-    public function update(Request $request, $id)
-    {
-        $project = Project::find($id);
-
-        if (!$project) {
-            return response()->json(['message' => 'Project not found'], 404);
-        }
-
-        $validator = Validator::make($request->all(), [
-            'title' => 'required|string|max:255|unique:projects,title,' . $id,
-            'short_description' => 'required|string|max:255',
-            'body' => 'required|string',
-            'location' => 'required|string|max:255',
-            'target_trees' => 'required|numeric|min:0',
-            'cost_per_tree' => 'required|numeric|min:0',
-            'partner_name' => 'required|string|max:255',
-            'start_date' => 'required|date',
-            'end_date' => 'required|date|after_or_equal:start_date',
-            'status' => 'required|string|in:active,pending,completed',
-        ]);
-
-        if ($validator->fails()) {
-            return response()->json(['errors' => $validator->errors()], 422);
-        }
-
-        $project->update([
-            'title' => $request->title,
-            'slug' => Str::slug($request->title),
-            'short_description' => $request->short_description,
-            'body' => $request->body,
-            'location' => $request->location,
-            'target_trees' => $request->target_trees,
-            'cost_per_tree' => $request->cost_per_tree,
-            'partner_name' => $request->partner_name,
-            'start_date' => $request->start_date,
-            'end_date' => $request->end_date,
-            'status' => $request->status,
-        ]);
-
-        return response()->json(['message' => 'Project updated successfully', 'project' => $project]);
-    }
-
-    public function destroy($id)
-    {
-        $project = Project::find($id);
-
-        if (!$project) {
-            return response()->json(['message' => 'Project not found'], 404);
-        }
-
-        $project->delete();
-
-        return response()->json(['message' => 'Project deleted successfully']);
-    }
-
-    public function indexDonations()
-    {
-        $donations = Donation::with('project')->paginate(10);
-        return response()->json($donations);
-    }
-
-    public function showDonation($id)
-    {
-        $donation = Donation::with('project')->find($id);
-
-        if (!$donation) {
-            return response()->json(['message' => 'Donation not found'], 404);
-        }
-
-        return response()->json($donation);
-    }
-
-    public function updateDonationStatus(Request $request, $id)
-    {
-        $validator = Validator::make($request->all(), [
-            'status' => 'required|string|in:paid,pending,failed',
-        ]);
-
-        if ($validator->fails()) {
-            return response()->json(['errors' => $validator->errors()], 422);
-        }
-
-        $donation = Donation::find($id);
-
-        if (!$donation) {
-            return response()->json(['message' => 'Donation not found'], 404);
-        }
-
-        $donation->status = $request->status;
-        $donation->save();
-
-        return response()->json(['message' => 'Donation status updated successfully', 'donation' => $donation]);
     }
 
     public function dashboardStats()
     {
+        // 1. Ringkasan Utama
         $totalProjects = Project::count();
-        $totalDonations = Donation::count();
-        $totalCollectedAmount = Donation::where('status', 'approved')->sum('amount');
-        $activeProjects = Project::where('status', 'active')->count();
-        $completedProjects = Project::where('status', 'completed')->count();
+        $totalDonations = Donation::where('status', 'paid')->sum('amount');
+        $totalTrees = Donation::where('status', 'paid')->sum('tree_quantity');
+        $totalDonors = Donation::where('status', 'paid')->distinct('donor_email')->count();
+
+        // 2. Data Grafik (Donasi 6 Bulan Terakhir)
+        $monthlyStats = Donation::select(
+            DB::raw('DATE_FORMAT(created_at, "%Y-%m") as month'),
+            DB::raw('SUM(amount) as total_amount')
+        )
+            ->where('status', 'paid')
+            ->where('created_at', '>=', now()->subMonths(6))
+            ->groupBy('month')
+            ->orderBy('month')
+            ->get();
+
+        // 3. Aktivitas Terbaru (5 Donasi Terakhir)
+        $recentDonations = Donation::with('project:id,title')
+            ->where('status', 'paid')
+            ->latest()
+            ->take(5)
+            ->get();
 
         return response()->json([
-            'total_projects' => $totalProjects,
-            'total_donations' => $totalDonations,
-            'total_collected_amount' => $totalCollectedAmount,
-            'active_projects' => $activeProjects,
-            'completed_projects' => $completedProjects,
+            'summary' => compact('totalProjects', 'totalDonations', 'totalTrees', 'totalDonors'),
+            'chart' => $monthlyStats,
+            'recent_activity' => $recentDonations
         ]);
+    }
+
+    // Membuat Project Baru
+    public function store(Request $request)
+    {
+        $validated = $request->validate([
+            'title' => 'required|string|max:255',
+            'image' => 'required|image|mimes:jpeg,png,jpg,webp|max:2048', // Validasi file
+            'short_description' => 'required',
+            'body' => 'required',
+            'location' => 'required',
+            'target_trees' => 'required|integer',
+            'cost_per_tree' => 'required|integer',
+            'partner_name' => 'required',
+            'status' => 'in:active,pending,completed',
+        ]);
+
+        $validated['slug'] = Str::slug($request->title) . '-' . rand(1000, 9999);
+
+        // Proses Gambar
+        if ($request->hasFile('image')) {
+            $file = $request->file('image');
+            $filename = time() . '.' . $file->getClientOriginalExtension();
+
+            // Pastikan folder ada
+            if (!Storage::disk('public')->exists('projects')) {
+                Storage::disk('public')->makeDirectory('projects');
+            }
+
+            // Resize ke lebar 800px (tinggi menyesuaikan), kualitas 80%
+            $img = Image::make($file->getRealPath());
+            $img->resize(800, null, function ($constraint) {
+                $constraint->aspectRatio();
+                $constraint->upsize();
+            })->save(storage_path('app/public/projects/' . $filename), 80);
+
+            // Simpan URL lengkap (sesuaikan domain backend Anda)
+            $validated['image_url'] = url('storage/projects/' . $filename);
+        }
+
+        $project = Project::create($validated);
+        return response()->json(['message' => 'Berhasil', 'project' => $project]);
+    }
+
+    public function update(Request $request, $id)
+    {
+        $project = Project::findOrFail($id);
+
+        $validated = $request->validate([
+            'title' => 'required|string|max:255',
+            'short_description' => 'required|string',
+            'body' => 'required',
+            'location' => 'required|string',
+            'target_trees' => 'required|integer',
+            'cost_per_tree' => 'required|numeric',
+            'partner_name' => 'required|string',
+            'status' => 'in:active,completed,pending',
+        ]);
+
+        if ($request->title !== $project->title) {
+            $validated['slug'] = Str::slug($request->title) . '-' . rand(1000, 9999);
+        }
+
+        // Kita abaikan input image jika ada, sesuai permintaan (hanya update data)
+
+        $project->update($validated);
+
+        return response()->json(['message' => 'Data proyek berhasil diperbarui', 'project' => $project]);
+    }
+
+    // 2. TAMBAH PROGRESS (Kabar Terbaru)
+    public function storeProjectUpdate(Request $request, $id)
+    {
+        $request->validate([
+            'title' => 'required|string|max:255',
+            'body' => 'required|string', // Isi kabar (bisa HTML dari Trix)
+        ]);
+
+        $project = Project::findOrFail($id);
+
+        $update = $project->projectUpdates()->create([
+            'title' => $request->title,
+            'content' => $request->body,
+        ]);
+
+        return response()->json(['message' => 'Kabar terbaru berhasil dipublikasikan', 'data' => $update]);
+    }
+
+    // Soft Delete Project
+    public function destroy(Project $project)
+    {
+        $project->delete(); // Ini akan melakukan soft delete karena Trait sudah dipasang
+        return response()->json(['message' => 'Project berhasil dihapus (soft delete)']);
+    }
+
+    public function getProjectUpdates($id)
+    {
+        $project = Project::findOrFail($id);
+        return response()->json($project->projectUpdates()->latest()->get());
     }
 }
