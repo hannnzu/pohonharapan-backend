@@ -14,9 +14,6 @@ Route::get('/projects', [ApiProjectController::class, 'index']);
 Route::get('/projects/random', [ApiProjectController::class, 'randomProjectRedirect']);
 Route::get('/projects/{slug}', [ApiProjectController::class, 'show']);
 
-Route::post('/donations', [ApiDonationController::class, 'store']);
-Route::post('/donations/{donation}/upload-proof', [ApiDonationController::class, 'uploadProof']);
-
 Route::post('/register', [ApiAuthController::class, 'register']);
 Route::post('/login', [ApiAuthController::class, 'login']);
 
@@ -26,6 +23,8 @@ Route::middleware('auth:api')->group(function () {
     Route::post('/logout', [ApiAuthController::class, 'logout']);
     Route::get('/user', [ApiAuthController::class, 'user']);
     Route::delete('/user', [ApiAuthController::class, 'delete']);
+    Route::post('/donations', [ApiDonationController::class, 'store']);
+    Route::get('/my-donations', [ApiDonationController::class, 'myDonations']);
 
     // Route::put('/user', [ApiAuthController::class, 'updateProfile']);
 

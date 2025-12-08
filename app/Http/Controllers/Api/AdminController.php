@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Storage;
 use Intervention\Image\ImageManagerStatic as Image;
+use Illuminate\Support\Facades\Validator;
 
 class AdminController extends Controller
 {
@@ -186,5 +187,59 @@ class AdminController extends Controller
     {
         $project = Project::findOrFail($id);
         return response()->json($project->projectUpdates()->latest()->get());
+    }
+
+    public function updateDonationStatus(Request $request, $id)
+    {
+        $validator = Validator::make($request->all(), [
+            'status' => 'required|string|in:paid,rejected', // paid = terima, rejected = tolak
+            'admin_notes' => 'required_if:status,rejected|string|nullable', // Wajib isi alasan jika ditolak
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json(['errors' => $validator->errors()], 422);
+        }
+
+        $donation = Donation::find($id);
+        if (!$donation) return response()->json(['message' => 'Not found'], 404);
+
+        $donation->status = $request->status;
+
+        // Simpan alasan jika ada
+        if ($request->status === 'rejected') {
+            $donation->admin_notes = $request->admin_notes;
+        } else {
+            $donation->admin_notes = null; // Reset jika diterima
+        }
+
+        $donation->save();
+
+        return response()->json(['message' => 'Status donasi berhasil diperbarui.', 'donation' => $donation]);
+    }
+
+    public function indexDonations(Request $request)
+    {
+        // Eager load 'project' dan 'user' untuk performa
+        $query = Donation::with(['project:id,title', 'user:id,name,email'])
+            ->latest(); // Urutkan dari yang terbaru
+
+        // Fitur Filter (Opsional)
+        if ($request->has('status') && $request->status != '') {
+            $query->where('status', $request->status);
+        }
+
+        // Return pagination (10 per halaman)
+        return response()->json($query->paginate(10));
+    }
+
+    public function showDonation($id)
+    {
+        $donation = Donation::with(['project', 'user'])->find($id);
+
+        if (!$donation) {
+            return response()->json(['message' => 'Data donasi tidak ditemukan.'], 404);
+        }
+
+        return response()->json($donation);
     }
 }
