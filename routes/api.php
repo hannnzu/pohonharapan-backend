@@ -26,6 +26,7 @@ Route::middleware('auth:api')->group(function () {
     Route::post('/logout', [ApiAuthController::class, 'logout']);
     Route::get('/user', [ApiAuthController::class, 'user']);
     Route::delete('/user', [ApiAuthController::class, 'delete']);
+
     // Route::put('/user', [ApiAuthController::class, 'updateProfile']);
 
     Route::prefix('admin')->group(function () {
@@ -38,5 +39,7 @@ Route::middleware('auth:api')->group(function () {
         Route::get('donations/{id}', [ApiAdminController::class, 'showDonation']);
         Route::put('donations/{id}/status', [ApiAdminController::class, 'updateDonationStatus']);
         Route::get('dashboard-stats', [ApiAdminController::class, 'dashboardStats']);
+        Route::get('users/pending', [ApiAdminController::class, 'getPendingUsers']);
+        Route::put('users/{id}/verify', [ApiAdminController::class, 'verifyUser']);
     });
 });

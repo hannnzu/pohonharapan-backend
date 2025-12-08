@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Donation;
 use App\Models\Project;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -13,7 +14,25 @@ use Intervention\Image\ImageManagerStatic as Image;
 
 class AdminController extends Controller
 {
-    // Menampilkan semua project (termasuk pagination untuk admin)
+    public function getPendingUsers()
+    {
+        $users = User::where('role', 'user')
+            ->where('is_verified', false)
+            ->latest()
+            ->get();
+
+        return response()->json($users);
+    }
+
+    // Verify User
+    public function verifyUser($id)
+    {
+        $user = \App\Models\User::findOrFail($id);
+        $user->update(['is_verified' => true]);
+
+        return response()->json(['message' => "User {$user->name} berhasil diverifikasi."]);
+    }
+
     public function index(Request $request)
     {
         $query = Project::latest();
@@ -138,7 +157,7 @@ class AdminController extends Controller
         return response()->json(['message' => 'Data proyek berhasil diperbarui', 'project' => $project]);
     }
 
-    // 2. TAMBAH PROGRESS (Kabar Terbaru)
+    // Membuat Kabar Terbaru
     public function storeProjectUpdate(Request $request, $id)
     {
         $request->validate([
